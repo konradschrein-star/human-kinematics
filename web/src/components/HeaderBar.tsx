@@ -1,0 +1,144 @@
+import {
+  Activity,
+  BarChart3,
+  BookOpen,
+  Cpu,
+  Crosshair,
+  ExternalLink,
+  Keyboard,
+  Monitor,
+} from "lucide-react";
+import type { BackendHealth } from "../engine/api";
+import type { LabTab } from "../engine/types";
+
+interface HeaderBarProps {
+  activeTab: LabTab;
+  onTabChange: (tab: LabTab) => void;
+  backend: BackendHealth;
+  onProbeBackend: () => void;
+  isProbing: boolean;
+}
+
+const TABS: Array<{
+  id: LabTab;
+  label: string;
+  icon: typeof Crosshair;
+}> = [
+  { id: "pointer", label: "Pointer Kinematics", icon: Crosshair },
+  { id: "keystrokes", label: "Keystroke Dynamics", icon: Keyboard },
+  { id: "benchmark", label: "Adversarial Benchmark", icon: BarChart3 },
+];
+
+export function HeaderBar({
+  activeTab,
+  onTabChange,
+  backend,
+  onProbeBackend,
+  isProbing,
+}: HeaderBarProps) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-sm">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4">
+        {/* Brand Identity */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-md border border-indigo-500/35 bg-indigo-500/10 text-indigo-400">
+            <Activity className="size-4" strokeWidth={1.75} />
+          </div>
+          <div className="flex min-w-0 items-baseline gap-2.5">
+            <span className="font-mono text-sm font-semibold tracking-tight text-zinc-100">
+              human-kinematics
+            </span>
+            <span className="hidden h-3.5 w-px bg-zinc-800 xl:inline-block" />
+            <span className="hidden truncate text-xs text-zinc-400 xl:inline">
+              Neuromotor Input Physics Lab
+            </span>
+          </div>
+        </div>
+
+        {/* 3-Tab Mode Switcher */}
+        <nav
+          aria-label="Laboratory modules"
+          className="flex items-center rounded-lg border border-zinc-800 bg-zinc-900 p-0.5"
+        >
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onTabChange(tab.id)}
+                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors active:scale-[0.98] ${
+                  isActive
+                    ? "border border-zinc-700/80 bg-zinc-800 text-zinc-100"
+                    : "border border-transparent text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Icon
+                  className={`size-3.5 ${
+                    isActive ? "text-indigo-400" : "text-zinc-500"
+                  }`}
+                  strokeWidth={1.75}
+                />
+                <span className="hidden sm:inline">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Engine Status, Version & Docs */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onProbeBackend}
+            disabled={isProbing}
+            title={
+              backend.connected
+                ? `Connected to ${backend.endpoint}. Click to re-verify.`
+                : `Standalone WASM-free browser simulation. Click to probe ${backend.endpoint}.`
+            }
+            className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors active:scale-[0.97] ${
+              backend.connected
+                ? "border-indigo-500/35 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/15"
+                : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+            }`}
+          >
+            <span
+              className={`size-1.5 rounded-full ${
+                backend.connected ? "bg-indigo-400" : "bg-zinc-500"
+              }`}
+            />
+            {backend.connected ? (
+              <Cpu className="size-3.5 text-indigo-400" strokeWidth={1.75} />
+            ) : (
+              <Monitor className="size-3.5 text-zinc-500" strokeWidth={1.75} />
+            )}
+            <span className="hidden md:inline">
+              {isProbing
+                ? "Probing API..."
+                : backend.connected
+                  ? "Live Python API"
+                  : "Browser Simulation"}
+            </span>
+          </button>
+
+          <span className="hidden rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 font-mono text-[11px] text-zinc-400 tabular-nums lg:inline-block">
+            v1.0.0 · v1–v4 Core
+          </span>
+
+          <a
+            href="#commercial-footer"
+            className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+            title="Documentation & Licensing"
+          >
+            <BookOpen className="size-3.5" strokeWidth={1.75} />
+            <span className="hidden sm:inline">Docs</span>
+            <ExternalLink className="size-3 text-zinc-500" strokeWidth={1.75} />
+          </a>
+        </div>
+      </div>
+    </header>
+  );
+}
