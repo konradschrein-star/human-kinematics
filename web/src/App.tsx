@@ -6,8 +6,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { BenchmarkLab } from "./components/BenchmarkLab";
+import { EngineSandboxLab } from "./components/EngineSandboxLab";
 import { FooterStrip } from "./components/FooterStrip";
 import { HeaderBar } from "./components/HeaderBar";
+import { HumanCaptureLab } from "./components/HumanCaptureLab";
 import { KeystrokeLab } from "./components/KeystrokeLab";
 import {
   PointerStage,
@@ -77,8 +79,30 @@ function computeMaxBundleDuration(
   return bundle[viewMode].metrics.durationMs;
 }
 
+const VALID_TABS: ReadonlySet<LabTab> = new Set([
+  "pointer",
+  "keystrokes",
+  "benchmark",
+  "capture",
+  "sandbox",
+]);
+
+function readUrlEmbedConfig(): { isEmbed: boolean; initialTab: LabTab } {
+  if (typeof window === "undefined") {
+    return { isEmbed: false, initialTab: "pointer" };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const embedParam = params.get("embed");
+  const isEmbed = embedParam === "1" || embedParam === "true";
+  const tabParam = params.get("tab") as LabTab | null;
+  const initialTab: LabTab =
+    tabParam && VALID_TABS.has(tabParam) ? tabParam : "pointer";
+  return { isEmbed, initialTab };
+}
+
 export function App() {
-  const [activeTab, setActiveTab] = useState<LabTab>("pointer");
+  const { isEmbed, initialTab } = readUrlEmbedConfig();
+  const [activeTab, setActiveTab] = useState<LabTab>(initialTab);
   const [backend, setBackend] = useState<BackendHealth>({
     connected: false,
     engineLabel: "Browser Simulation",
@@ -92,6 +116,7 @@ export function App() {
   const [pollingRateHz, setPollingRateHz] = useState<PollingRateHz>(500);
   const [seed, setSeed] = useState<number>(INITIAL_SEED);
   const [layers, setLayers] = useState<StageLayerOptions>({
+    showSpeedHeat: true,
     showVelocityDots: true,
     showCurvatureChord: true,
     showCoalescing: true,
@@ -386,6 +411,7 @@ export function App() {
         backend={backend}
         onProbeBackend={() => void runHealthProbe()}
         isProbing={isProbing}
+        embed={isEmbed}
       />
 
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-3.5 px-4 py-4">
@@ -555,9 +581,13 @@ export function App() {
             onChangePollingRate={handlePollingRateChange}
           />
         )}
+
+        {activeTab === "capture" && <HumanCaptureLab />}
+
+        {activeTab === "sandbox" && <EngineSandboxLab />}
       </main>
 
-      <FooterStrip />
+      {!isEmbed && <FooterStrip />}
     </div>
   );
 }

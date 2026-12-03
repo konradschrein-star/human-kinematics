@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import {
   CircleDot,
   Crosshair,
+  Flame,
   Layers,
   Play,
   RotateCcw,
@@ -9,6 +10,11 @@ import {
   Spline,
   ZoomIn,
 } from "lucide-react";
+import {
+  buildSpeedHeatSegments,
+  VELOCITY_HEAT_GRADIENT_CSS,
+  velocityToHeatColor,
+} from "../engine/kinematics";
 import type {
   ModelId,
   Point2D,
@@ -24,6 +30,7 @@ import {
 } from "../engine/types";
 
 export interface StageLayerOptions {
+  showSpeedHeat: boolean;
   showVelocityDots: boolean;
   showCurvatureChord: boolean;
   showCoalescing: boolean;
@@ -228,6 +235,12 @@ export function PointerStage({
     shortLabel: string;
     icon: typeof CircleDot;
   }> = [
+    {
+      key: "showSpeedHeat",
+      label: "Speed Heat Trail (velocity-encoded segments)",
+      shortLabel: "Speed Heat",
+      icon: Flame,
+    },
     {
       key: "showVelocityDots",
       label: "Velocity Dots",
@@ -489,6 +502,20 @@ export function PointerStage({
             const pathD = buildSvgPolylineUpTo(reach.samples, playheadMs, 280);
             const head = sampleAtTime(reach.samples, playheadMs);
             const isPrimary = modelId === primaryModel;
+            const useHeatTrail = layers.showSpeedHeat && isPrimary;
+            const heatSegments = useHeatTrail
+              ? buildSpeedHeatSegments(
+                  reach.samples,
+                  playheadMs,
+                  reach.metrics.peakSpeedPxPerSec,
+                  155
+                )
+              : [];
+            const headStroke = useHeatTrail
+              ? velocityToHeatColor(
+                  head.speed / Math.max(1, reach.metrics.peakSpeedPxPerSec)
+                )
+              : spec.stroke;
 
             const velDots = layers.showVelocityDots
               ? extractUniformTimeDots(reach.samples, playheadMs, 22)
@@ -512,17 +539,34 @@ export function PointerStage({
 
             return (
               <g key={modelId}>
-                {/* Main Path */}
-                <path
-                  d={pathD}
-                  fill="none"
-                  stroke={spec.stroke}
-                  strokeWidth={isPrimary ? 2.15 : 1.5}
-                  strokeDasharray={spec.dashArray}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeOpacity={isPrimary ? 1 : 0.78}
-                />
+                {/* Main Path: Velocity Heat-Encoded Segments or Model Monochrome Stroke */}
+                {useHeatTrail ? (
+                  <g data-testid="speed-heat-trail">
+                    {heatSegments.map((seg, idx) => (
+                      <line
+                        key={`sh-${modelId}-${idx}`}
+                        x1={seg.x1.toFixed(1)}
+                        y1={seg.y1.toFixed(1)}
+                        x2={seg.x2.toFixed(1)}
+                        y2={seg.y2.toFixed(1)}
+                        stroke={seg.color}
+                        strokeWidth={2.5}
+                        strokeLinecap="round"
+                      />
+                    ))}
+                  </g>
+                ) : (
+                  <path
+                    d={pathD}
+                    fill="none"
+                    stroke={spec.stroke}
+                    strokeWidth={isPrimary ? 2.15 : 1.5}
+                    strokeDasharray={spec.dashArray}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeOpacity={isPrimary ? 1 : 0.72}
+                  />
+                )}
 
                 {/* Browser Coalescing Sub-Samples vs 60 Hz Frame Boundaries */}
                 {layers.showCoalescing && modelId === "sigma-lognormal" && (
@@ -572,10 +616,10 @@ export function PointerStage({
                   <circle
                     r={isPrimary ? 5.5 : 4.2}
                     fill="#09090b"
-                    stroke={spec.stroke}
+                    stroke={headStroke}
                     strokeWidth={isPrimary ? 2 : 1.5}
                   />
-                  <circle r={1.8} fill={spec.stroke} />
+                  <circle r={1.8} fill={headStroke} />
                 </g>
               </g>
             );
@@ -730,6 +774,7 @@ export function PointerStage({
               {visibleModels.map((modelId) => {
                 const reach = bundle[modelId];
                 const spec = MODEL_SPECS[modelId];
+                const isPrimaryZoom = modelId === primaryModel;
                 const d = buildSvgPolylineUpTo(reach.samples, playheadMs, 420);
                 const terminalSamples = reach.samples.filter(
                   (s) =>
@@ -737,17 +782,41 @@ export function PointerStage({
                     Math.abs(s.x - target.x) <= zoomRadius + 2 &&
                     Math.abs(s.y - target.y) <= zoomRadius + 2
                 );
+                const zoomHeatSegments =
+                  layers.showSpeedHeat && isPrimaryZoom && terminalSamples.length >= 2
+                    ? buildSpeedHeatSegments(
+                        terminalSamples,
+                        playheadMs,
+                        reach.metrics.peakSpeedPxPerSec,
+                        90
+                      )
+                    : [];
                 return (
                   <g key={`zoom-${modelId}`}>
-                    <path
-                      d={d}
-                      fill="none"
-                      stroke={spec.stroke}
-                      strokeWidth={modelId === primaryModel ? 0.7 : 0.45}
-                      strokeDasharray={
-                        modelId === "linear" ? "1.4 1.1" : undefined
-                      }
-                    />
+                    {zoomHeatSegments.length > 0 ? (
+                      zoomHeatSegments.map((seg, idx) => (
+                        <line
+                          key={`zsh-${idx}`}
+                          x1={seg.x1}
+                          y1={seg.y1}
+                          x2={seg.x2}
+                          y2={seg.y2}
+                          stroke={seg.color}
+                          strokeWidth={0.78}
+                          strokeLinecap="round"
+                        />
+                      ))
+                    ) : (
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={spec.stroke}
+                        strokeWidth={isPrimaryZoom ? 0.7 : 0.45}
+                        strokeDasharray={
+                          modelId === "linear" ? "1.4 1.1" : undefined
+                        }
+                      />
+                    )}
                     {terminalSamples.map((s, idx) => (
                       <circle
                         key={`zpt-${modelId}-${idx}`}
@@ -768,9 +837,30 @@ export function PointerStage({
         )}
       </div>
 
-      {/* Stage Footer: Legend + Playback Scrub + Seed */}
+      {/* Stage Footer: Legend + Speed Scale + Playback Scrub + Seed */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 bg-zinc-900/70 px-3.5 py-2">
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-400">
+          {layers.showSpeedHeat && (
+            <div
+              data-testid="speed-heat-legend"
+              className="inline-flex items-center gap-1.5 rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[10px] text-zinc-400 tabular-nums"
+              title="Velocity heatmap normalized to peak speed of inspected trajectory"
+            >
+              <span className="text-zinc-500">v(t)</span>
+              <span>0</span>
+              <span
+                className="h-1.5 w-16 rounded-full sm:w-20"
+                style={{ background: VELOCITY_HEAT_GRADIENT_CSS }}
+                aria-hidden="true"
+              />
+              <span className="text-zinc-200">
+                {Math.round(
+                  primaryReach.metrics.peakSpeedPxPerSec
+                ).toLocaleString()}{" "}
+                px/s
+              </span>
+            </div>
+          )}
           <span className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-3.5 rounded-full bg-indigo-400" />
             <span className="text-zinc-300">Sigma-Lognormal v4</span>
@@ -783,10 +873,14 @@ export function PointerStage({
             <span className="w-3.5 border-t border-dashed border-zinc-500" />
             <span>Linear Robot</span>
           </span>
-          <span className="hidden text-zinc-600 xl:inline">·</span>
-          <span className="hidden text-zinc-500 xl:inline">
-            Click anywhere on grid to dispatch reach
-          </span>
+          {!layers.showSpeedHeat && (
+            <>
+              <span className="hidden text-zinc-600 xl:inline">·</span>
+              <span className="hidden text-zinc-500 xl:inline">
+                Click anywhere on grid to dispatch reach
+              </span>
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

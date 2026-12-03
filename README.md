@@ -4,7 +4,40 @@
 
 Pure computational neuroscience and human-computer interaction (HCI) modeling in Python + NumPy, paired with an interactive browser Motion Lab for inspecting velocity profiles, Fitts's Law scaling, physiological tremor spectra, keystroke rollover dynamics, and adversarial separability.
 
+[Motion Lab Preview](#interactive-motion-lab-preview) · [Walkthrough Notebook](notebooks/sigma_lognormal_walkthrough.ipynb) · [Methodology](METHODOLOGY.md) · [Benchmark Results](#live-benchmark-results-human-kinematics-bench) · [Citation](CITATION.bib) · [License](LICENSE)
+
 > **Research & Simulation Scope:** This repository generates pure mathematical coordinate and timing vectors `(x, y, t)` and keystroke `(down_t, up_t)` schedules. It contains **zero operating-system input injection**, **zero pointer or keyboard actuation**, **zero screen capture**, and **zero third-party application integrations**. Licensed under the **PolyForm Noncommercial License 1.0.0** ([LICENSE](LICENSE)).
+
+---
+
+## Interactive Motion Lab Preview
+
+The standalone React + TypeScript Motion Lab (`web/`) runs **100% offline in the browser** via the **Live Interactive Motion Lab (GitHub Pages)** auto-deployed by [.github/workflows/pages.yml](.github/workflows/pages.yml), and automatically connects to `http://127.0.0.1:8780` when `human-kinematics lab` is running locally.
+
+<p align="center">
+  <img src="docs/assets/motion-lab-pointer.png" alt="human-kinematics Pointer Kinematics Lab showing Sigma-Lognormal v4 vs WindMouse vs Linear Robot trajectories, 4x landing zoom, velocity bell profile v(t), and 5/5 detector readiness" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/motion-lab-keystroke.png" alt="Keystroke Dynamics Lab showing live 1/f typing playback, Keystroke Dwell and N-Key Rollover Gantt strip with self-corrected QWERTY typos, and inter-key interval cadence plot" width="100%" />
+      <p align="center"><sub><strong>Keystroke Dynamics Lab</strong> — <code>1/f</code> pink-noise IKI cadence, N-key rollover Gantt strip, and live QWERTY typo + Backspace self-correction.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/motion-lab-benchmark.png" alt="Adversarial Benchmark Lab showing side-by-side Linear Robot vs WindMouse vs Sigma-Lognormal v4 evaluation, Fitts's Law ID vs MT regression, and Trial Non-Linkability dispersion cloud" width="100%" />
+      <p align="center"><sub><strong>Adversarial Benchmark Lab</strong> — Stratified ISO 9241-9 Fitts's Law regression (<code>ID</code> vs <code>MT</code>), side-by-side detector verdicts, and cohort non-linkability cloud.</sub></p>
+    </td>
+  </tr>
+</table>
+
+### All 5 Motion Lab Tabs
+
+1. **Pointer Kinematics** — Calibrated `840x500` coordinate stage with **Speed Heat Trail**, side-by-side overlay of **Linear Robot vs. WindMouse vs. Sigma-Lognormal (`v4`)**, **ISO 9241-9 8-Target Fitts Ring**, live **Velocity Profile $v(t)$ oscilloscope** with shaded `[0.28, 0.50]` human `t_peak` band, **`125 / 500 / 1,000 Hz`** USB polling & **`60 Hz`** browser coalescing toggles, and `4x` endpoint landing zoom.
+2. **Keystroke Dynamics** — Real-time animated typing & Backspace self-correction simulator with scrollable **Keystroke Dwell & N-Key Rollover Gantt** strip and **`1/f` Inter-Key Interval** cadence plot.
+3. **Adversarial Benchmark** — Stratified ISO Fitts's Law $ID$ vs. $MT$ scatter plot with OLS regression lines ($R^2$, throughput), side-by-side 3-model detector table, and cohort non-linkability dispersion cloud.
+4. **Your Mouse vs. `v4`** — Live browser pointer capture that records your own aimed reaches and compares your velocity asymmetry (`t_peak`), lateral bow, curvature coupling, and detector checks directly against Sigma-Lognormal (`v4`).
+5. **Build Your Engine** — Interactive neuromotor parameter sandbox for live experimentation with lognormal skew ($\sigma$), lateral bow, physiological micro-tremor, corrective submovements, and HID polling rates.
 
 ---
 
@@ -44,6 +77,8 @@ Reproduce these exact numbers locally in under two seconds:
 human-kinematics bench --reaches 60 --personas 8 --seed 42
 ```
 
+For full experimental methodology, feature definitions, and statistical protocols, see [METHODOLOGY.md](METHODOLOGY.md).
+
 ---
 
 ## Biomechanical Pipeline Architecture
@@ -62,6 +97,8 @@ flowchart LR
 ---
 
 ## Mathematical Foundations & References
+
+Detailed derivations, parameter bounds, and validation protocols are documented in [METHODOLOGY.md](METHODOLOGY.md).
 
 ### 1. Kinematic Theory of Rapid Human Movements (Sigma-Lognormal)
 Following **Plamondon (1995, 2006)**, each neuromuscular stroke is modeled as the response of a large number of coupled linear subsystems whose impulse response converges by the Central Limit Theorem to a lognormal velocity profile:
@@ -89,6 +126,20 @@ Subjects are sampled from continuous biomechanical hyperpriors (`persona.py`) co
 
 ### 6. HID Device Coalescing (`motor_env.py`)
 Continuous kinematic trajectories are quantized onto realistic USB HID polling clocks (`125 Hz`, `500 Hz`, `1,000 Hz`) with integer screen pixel discretization and optional `60 Hz` compositor coalescing models (`getCoalescedEvents()` equivalence).
+
+---
+
+## Reproducible Jupyter / Colab Walkthrough
+
+Open [notebooks/sigma_lognormal_walkthrough.ipynb](notebooks/sigma_lognormal_walkthrough.ipynb) locally in JupyterLab or upload/open it in Google Colab for an end-to-end executable walkthrough covering:
+
+1. **Setup & imports** (`human_kinematics`, `numpy`, `matplotlib`)
+2. **Linear Robot vs. WindMouse vs. Sigma-Lognormal (`v4`)** — speed-colored trajectories + 25 ms sliding-window velocity bell curves $v(t)$ with shaded `[0.28, 0.50]` human `t_peak` band
+3. **Spectral Analysis** — velocity-residual FFT power spectral density contrasting narrowband 8–12 Hz physiological tremor against 20–50 Hz synthetic jitter (`12.49x` band ratio)
+4. **ISO 9241-9 Fitts's Law Regression** — `ID` vs. `MT` across 60 paired reaches (`R^2 = 0.878` vs. `0.297`)
+5. **QWERTY Keystroke Dynamics** — `1/f` IKI cadence, N-key rollover Gantt visualization, and adjacency typo self-correction
+6. **Adversarial Classifier Panel & 3-Model Benchmark** — Stratified K-Fold ROC-AUC (`run_classifier_panel`) alongside `benchmark_models`
+7. **Grade Your Own Trajectory** — scoring a naive linear curve and symmetric quadratic Bezier spline against a `v4` Sigma-Lognormal reach
 
 ---
 
@@ -150,6 +201,12 @@ print(f"Samples @ 500 Hz: {len(hid_stream)}, Typing events: {len(typing_events)}
 # Run the full 3-model ISO 9241-9 factorial benchmark
 human-kinematics bench --reaches 60 --personas 8 --seed 42
 
+# Grade an external pointer trace (JSON or CSV with x, y, t columns)
+human-kinematics grade <trace.json|csv>
+
+# Run the built-in side-by-side trajectory grading demo (Linear vs Bezier vs v4)
+human-kinematics grade --demo-compare
+
 # Simulate a single reach as JSON (Linear, WindMouse, or Sigma-Lognormal v4)
 human-kinematics simulate --model sigma_lognormal_v4 --from 120,200 --to 680,410 --poll-hz 500
 
@@ -160,9 +217,9 @@ human-kinematics type "Neuromotor kinematics outperform naive scripting." --seed
 human-kinematics lab --port 8780
 ```
 
-### Interactive Motion Lab (Web App)
+### Interactive Motion Lab (Web App & GitHub Pages)
 
-The standalone React 19 + TypeScript + Tailwind CSS v4 Motion Lab (`web/`) runs both **completely offline in the browser** (zero server required) and automatically connects to `http://127.0.0.1:8780` when `human-kinematics lab` is running:
+Run the React 19 + TypeScript + Tailwind CSS v4 Motion Lab (`web/`) locally in development mode:
 
 ```bash
 cd web
@@ -170,10 +227,7 @@ pnpm install
 pnpm dev
 ```
 
-Features included in the Motion Lab:
-- **Pointer Kinematics Lab:** Click anywhere on the calibrated `840x500` coordinate stage, overlay **Linear Robot vs. WindMouse vs. Sigma-Lognormal (`v4`)**, run an **ISO 9241-9 8-Target Fitts Ring**, inspect the live **Velocity Profile $v(t)$ oscilloscope** with shaded `[0.28, 0.50]` human `t_peak` band, toggle **125 / 500 / 1,000 Hz** polling & **60 Hz browser coalescing**, and zoom `4x` into the endpoint landing zone.
-- **Keystroke Dynamics Lab:** Real-time animated typing & Backspace correction simulator with scrollable **Keystroke Dwell & N-Key Rollover Gantt** strip and `1/f` IKI cadence plot.
-- **Adversarial Benchmark & Non-Linkability:** Stratified Fitts's Law $ID$ vs. $MT$ scatter plot with OLS regression lines ($R^2$, throughput) and cohort dispersion cloud.
+Or publish static builds automatically to **GitHub Pages** using [.github/workflows/pages.yml](.github/workflows/pages.yml) (triggered on pushes to `main` touching `web/**` or via manual `workflow_dispatch`). All five interactive tabs (**Pointer Kinematics**, **Keystroke Dynamics**, **Adversarial Benchmark**, **Your Mouse vs. `v4`**, and **Build Your Engine**) run natively in the browser with zero server requirement and seamlessly upgrade to the live Python API when `human-kinematics lab` is running on `127.0.0.1:8780`.
 
 ---
 
@@ -203,6 +257,10 @@ This repository releases the foundational **`v1`–`v4` mathematical kinematics 
 
 ## Citations
 
+If you use `human-kinematics` in academic research, benchmarks, or HCI studies, please cite the repository using the BibTeX entry in [CITATION.bib](CITATION.bib).
+
+Foundational neuroscience & HCI literature modeled in this library:
+
 - Fitts, P. M. (1954). The information capacity of the human motor system in controlling the amplitude of movement. *Journal of Experimental Psychology*, 47(6), 381–391.
 - Gilden, D. L. (2001). Cognitive emissions of 1/f noise. *Psychological Review*, 108(1), 33–56.
 - Harris, C. M., & Wolpert, D. M. (1998). Signal-dependent noise determines motor planning. *Nature*, 394, 780–784.
@@ -214,7 +272,10 @@ This repository releases the foundational **`v1`–`v4` mathematical kinematics 
 
 ---
 
-## License & Security
+## Documentation, License & Security
 
+- Experimental methodology & derivations: [METHODOLOGY.md](METHODOLOGY.md)
+- Reproducible walkthrough notebook: [notebooks/sigma_lognormal_walkthrough.ipynb](notebooks/sigma_lognormal_walkthrough.ipynb)
+- BibTeX citation: [CITATION.bib](CITATION.bib)
 - License: **PolyForm Noncommercial License 1.0.0** — see [LICENSE](LICENSE).
 - Security & responsible use policy: see [SECURITY.md](SECURITY.md).

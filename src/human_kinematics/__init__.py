@@ -22,6 +22,14 @@ from .classifier_panel import (
     run_classifier_panel,
 )
 from .dwell_sampler import sample_cognitive_dwell
+from .grader import (
+    format_demo_comparison,
+    format_grade_report,
+    grade_demo_comparison,
+    grade_trajectory,
+    load_trace_file,
+    parse_trace_payload,
+)
 from .keystroke import (
     BACKSPACE_SCANCODE,
     US_SCANCODE,
@@ -170,6 +178,12 @@ __all__ = [
     "PanelReport",
     "run_classifier_panel",
     "sample_cognitive_dwell",
+    "format_demo_comparison",
+    "format_grade_report",
+    "grade_demo_comparison",
+    "grade_trajectory",
+    "load_trace_file",
+    "parse_trace_payload",
     "BACKSPACE_SCANCODE",
     "US_SCANCODE",
     "KeyEvent",

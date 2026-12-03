@@ -1,11 +1,77 @@
 export type ModelId = "sigma-lognormal" | "windmouse" | "linear";
 export type ViewMode = ModelId | "overlay";
-export type PollingRateHz = 125 | 500 | 1000;
-export type LabTab = "pointer" | "keystrokes" | "benchmark";
+export type PollingRateHz = 60 | 125 | 500 | 1000;
+export type LabTab =
+  | "pointer"
+  | "keystrokes"
+  | "benchmark"
+  | "capture"
+  | "sandbox";
 
 export interface Point2D {
   x: number;
   y: number;
+}
+
+export interface RawPointerSample {
+  x: number;
+  y: number;
+  /** Elapsed milliseconds */
+  t: number;
+}
+
+export interface SpeedHeatSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  speed: number;
+  normalizedSpeed: number;
+  color: string;
+}
+
+export interface CustomEngineParams {
+  /** Lognormal impulse skew sigma (typical human 0.22-0.34) */
+  sigma: number;
+  /** Normalized peak velocity time target in [0.18, 0.78]; derives mu = ln(tPeak) + sigma^2 */
+  peakTimingBias: number;
+  /** Peak perpendicular bow amplitude as % of chord length */
+  lateralBowPct: number;
+  /** 2/3 power-law curvature braking exponent beta in v ~ kappa^(-beta) */
+  powerLawExponent: number;
+  /** Meyer corrective submovement & terminal overshoot strength in [0, 1] */
+  correctiveRate: number;
+  /** Physiological 8-12 Hz micro-tremor amplitude in px */
+  tremorAmpPx: number;
+  /** Hardware USB HID polling rate in Hz */
+  pollingRateHz: PollingRateHz;
+}
+
+export type EnginePresetId =
+  | "naive-linear"
+  | "spring-windmouse"
+  | "balanced-v4"
+  | "precision-artist"
+  | "fatigued-late-night";
+
+export interface EnginePreset {
+  id: EnginePresetId;
+  label: string;
+  description: string;
+  params: CustomEngineParams;
+}
+
+export interface CapturedReachEvaluation {
+  id: string;
+  label: string;
+  source: "live-mouse" | "sample-hand";
+  start: Point2D;
+  target: Point2D;
+  targetWidthPx: number;
+  estimatedHz: number;
+  samples: TrajectorySample[];
+  metrics: TrajectoryMetrics;
+  humanLikenessScore: number;
 }
 
 export interface TrajectorySample {

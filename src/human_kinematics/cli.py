@@ -4,6 +4,7 @@ Subcommands:
   * ``human-kinematics bench [--reaches N] [--personas P] [--seed S] [--json]``
   * ``human-kinematics simulate --model ... --from x,y --to x,y [--json]``
   * ``human-kinematics type "Hello world" [--seed S] [--json]``
+  * ``human-kinematics grade [trace_file] [--demo-compare] [--target-width 40] [--json]``
   * ``human-kinematics lab [--host 127.0.0.1] [--port 8780]``
 """
 
@@ -15,6 +16,15 @@ import sys
 from collections.abc import Sequence
 
 from .benchmark import MODELS, benchmark_models, simulate_single_reach, simulate_typing
+from .grader import (
+    DEMO_TARGET_WIDTH,
+    format_demo_comparison,
+    format_grade_report,
+    grade_demo_comparison,
+    grade_trajectory,
+    load_trace_file,
+    parse_trace_payload,
+)
 from .server import DEFAULT_HOST, DEFAULT_PORT, run_server
 
 __all__ = ["build_parser", "main"]
@@ -110,6 +120,43 @@ def build_parser() -> argparse.ArgumentParser:
     p_type.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed.")
     p_type.add_argument("--json", action="store_true", dest="as_json", help="Emit structured JSON.")
 
+    # grade
+    p_grade = sub.add_parser(
+        "grade",
+        help="Grade a JSON/CSV pointer trajectory against 6 biomechanical checks.",
+    )
+    p_grade.add_argument(
+        "trace_file",
+        nargs="?",
+        default=None,
+        help="Path to a JSON/CSV pointer trace file, or '-' to read from stdin.",
+    )
+    p_grade.add_argument(
+        "--demo-compare",
+        action="store_true",
+        default=False,
+        help="Compare linear_robot, windmouse, and sigma_lognormal_v4 side by side.",
+    )
+    p_grade.add_argument(
+        "--target-width",
+        type=float,
+        default=DEMO_TARGET_WIDTH,
+        help="Fitts target width in px for ID calculation (default: 40).",
+    )
+    p_grade.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Deterministic seed for --demo-compare (default: 42).",
+    )
+    p_grade.add_argument(
+        "--poll-hz",
+        type=float,
+        default=500.0,
+        help="Device poll rate in Hz for --demo-compare (default: 500).",
+    )
+    p_grade.add_argument("--json", action="store_true", dest="as_json", help="Emit structured JSON.")
+
     # lab
     p_lab = sub.add_parser("lab", help="Run the local Motion Lab HTTP server.")
     p_lab.add_argument("--host", default=DEFAULT_HOST, help=f"Bind host (default: {DEFAULT_HOST}).")
@@ -177,6 +224,38 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"iki_cv={m['iki_cv']:.3f}  rollover={m['rollover_rate'] * 100:.1f}%  "
                 f"errors={m['error_count']}"
             )
+        return 0
+
+    if args.command == "grade":
+        if args.demo_compare:
+            comparison = grade_demo_comparison(seed=args.seed, poll_hz=args.poll_hz)
+            if args.as_json:
+                print(json.dumps(comparison, indent=2))
+            else:
+                print(format_demo_comparison(comparison))
+            return 0
+
+        if not args.trace_file:
+            print(
+                "error: specify a trace_file (or '-' for stdin) or pass --demo-compare",
+                file=sys.stderr,
+            )
+            return 2
+
+        try:
+            if args.trace_file == "-":
+                points = parse_trace_payload(sys.stdin.read(), suffix="")
+            else:
+                points = load_trace_file(args.trace_file)
+            grade_result = grade_trajectory(points, target_width=args.target_width)
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+
+        if args.as_json:
+            print(json.dumps(grade_result, indent=2))
+        else:
+            print(format_grade_report(grade_result))
         return 0
 
     if args.command == "lab":

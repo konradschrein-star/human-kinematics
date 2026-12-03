@@ -1,15 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
+  analyzeCapturedReach,
+  buildSpeedHeatSegments,
+  computeHumanLikenessScore,
   computeLinearRegression,
   createFittsRingTargets,
+  ENGINE_PRESETS,
+  generateSampleHumanCapture,
   loadOptionalGoldenSamples,
   runAdversarialBenchmark,
   simulateAllModels,
+  simulateCustomKinematics,
   simulateHumanTyping,
   simulateLinearReach,
   simulateSigmaLognormalReach,
   simulateWindMouseReach,
+  velocityToHeatColor,
 } from "./kinematics";
+import {
+  generateCustomEnginePython,
+  generateCustomEngineTypeScript,
+} from "./codegen";
 
 describe("Neuromotor Pointer Kinematics Engine", () => {
   const start = { x: 140, y: 340 };
@@ -161,5 +172,111 @@ describe("Adversarial Benchmark & Fitts Regression", () => {
     expect(linear.verdict).toBe("Synthetic Flag");
     expect(linear.meanDetectorPasses).toBeLessThan(1.0);
     expect(wind.meanDetectorPasses).toBeLessThan(human.meanDetectorPasses);
+  });
+});
+
+describe("Speed Heat Trail, Human Capture & Custom Engine Sandbox", () => {
+  const start = { x: 132, y: 342 };
+  const target = { x: 706, y: 158 };
+
+  it("encodes normalized velocity into smooth scientific heatmap hex colors and SVG segments", () => {
+    const cLow = velocityToHeatColor(0);
+    const cMid = velocityToHeatColor(0.5);
+    const cPeak = velocityToHeatColor(1);
+
+    expect(cLow).toBe("#475569");
+    expect(cMid).toMatch(/^#[0-9a-f]{6}$/);
+    expect(cPeak).toBe("#fbbf24");
+    expect(cLow).not.toBe(cMid);
+    expect(cMid).not.toBe(cPeak);
+
+    const reach = simulateSigmaLognormalReach(start, target, 32, 500, 4242);
+    const segments = buildSpeedHeatSegments(
+      reach.samples,
+      reach.metrics.durationMs,
+      reach.metrics.peakSpeedPxPerSec,
+      120
+    );
+    expect(segments.length).toBeGreaterThan(20);
+    const distinctColors = new Set(segments.map((s) => s.color));
+    expect(distinctColors.size).toBeGreaterThan(8);
+  });
+
+  it("computes calibrated 0-100 Human-Likeness Scores separating human, WindMouse, and linear models", () => {
+    const bundle = simulateAllModels(start, target, 36, 500, 4242);
+    const humanScore = computeHumanLikenessScore(bundle["sigma-lognormal"].metrics);
+    const windScore = computeHumanLikenessScore(bundle.windmouse.metrics);
+    const linearScore = computeHumanLikenessScore(bundle.linear.metrics);
+
+    expect(humanScore).toBeGreaterThanOrEqual(85);
+    expect(linearScore).toBeLessThanOrEqual(15);
+    expect(humanScore).toBeGreaterThan(windScore);
+    expect(windScore).toBeGreaterThan(linearScore);
+  });
+
+  it("evaluates deterministic Sample Human Hand captures through the live pointer pipeline", () => {
+    const sample = generateSampleHumanCapture(start, target, 36, 0);
+    expect(sample.source).toBe("sample-hand");
+    expect(sample.estimatedHz).toBeGreaterThanOrEqual(350);
+    expect(sample.metrics.passCount).toBeGreaterThanOrEqual(4);
+    expect(sample.metrics.botRiskVerdict).toBe("Human-Like");
+    expect(sample.humanLikenessScore).toBeGreaterThanOrEqual(82);
+
+    const reanalyzed = analyzeCapturedReach(
+      sample.samples.map((s) => ({ x: s.x, y: s.y, t: s.t + 1000 })),
+      sample.start,
+      sample.target,
+      36
+    );
+    expect(reanalyzed.metrics.passCount).toBe(sample.metrics.passCount);
+  });
+
+  it("evaluates Engine Sandbox presets accurately and reflects parameter tweaks in generated Python/TS code", () => {
+    const byId = Object.fromEntries(ENGINE_PRESETS.map((p) => [p.id, p]));
+
+    const balanced = simulateCustomKinematics(start, target, byId["balanced-v4"].params, 32, 4242);
+    expect(balanced.metrics.passCount).toBe(5);
+    expect(balanced.metrics.botRiskVerdict).toBe("Human-Like");
+
+    const artist = simulateCustomKinematics(start, target, byId["precision-artist"].params, 32, 4242);
+    expect(artist.metrics.passCount).toBe(5);
+    expect(artist.metrics.botRiskVerdict).toBe("Human-Like");
+
+    const fatigued = simulateCustomKinematics(start, target, byId["fatigued-late-night"].params, 32, 4242);
+    expect(fatigued.metrics.passCount).toBeGreaterThanOrEqual(4);
+    expect(fatigued.metrics.botRiskVerdict).toBe("Human-Like");
+
+    const naive = simulateCustomKinematics(start, target, byId["naive-linear"].params, 32, 4242);
+    expect(naive.metrics.passCount).toBe(0);
+    expect(naive.metrics.botRiskVerdict).toBe("Synthetic Flag");
+
+    const wind = simulateCustomKinematics(start, target, byId["spring-windmouse"].params, 32, 4242);
+    expect(wind.metrics.botRiskVerdict).toBe("Synthetic Flag");
+
+    // Verify individual parameter toggles flip their corresponding physiological checks
+    const noBrake = simulateCustomKinematics(
+      start,
+      target,
+      { ...byId["balanced-v4"].params, powerLawExponent: 0 },
+      32,
+      4242
+    );
+    expect(noBrake.metrics.detectorChecks.twoThirdsPowerLaw).toBe(false);
+
+    const lowHz = simulateCustomKinematics(
+      start,
+      target,
+      { ...byId["balanced-v4"].params, pollingRateHz: 60 },
+      32,
+      4242
+    );
+    expect(lowHz.metrics.detectorChecks.coalescedSubSamples).toBe(false);
+
+    const pyCode = generateCustomEnginePython(byId["precision-artist"].params);
+    const tsCode = generateCustomEngineTypeScript(byId["precision-artist"].params);
+    expect(pyCode).toContain("polling_rate_hz: int = 1000");
+    expect(pyCode).toContain("sigma: float = 0.23");
+    expect(tsCode).toContain("pollingRateHz: 1000");
+    expect(tsCode).toContain("sigma: 0.23");
   });
 });

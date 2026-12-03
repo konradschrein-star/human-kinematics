@@ -1,10 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { App } from "./App";
 
 const EMOJI_REGEX =
   /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE0F}]/u;
+
+afterEach(() => {
+  window.history.replaceState({}, "", "/");
+});
 
 describe("Interactive Motion Lab Web App", () => {
   it("renders header, hero pointer kinematics stage, telemetry, detector strip, and license footer with zero emojis", () => {
@@ -112,5 +116,171 @@ describe("Interactive Motion Lab Web App", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Human-Like")).toBeInTheDocument();
     expect(screen.getByText("Synthetic Flag")).toBeInTheDocument();
+  });
+
+  it("toggles Speed Heat Trail segmented color path and calibrated speed-scale legend", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Default enabled: segmented velocity heat trail & legend visible
+    const speedHeatBtn = screen.getByRole("button", { name: "Speed Heat" });
+    expect(speedHeatBtn).toHaveAttribute("aria-pressed", "true");
+    const trail = screen.getByTestId("speed-heat-trail");
+    expect(trail.querySelectorAll("line").length).toBeGreaterThan(15);
+    const legend = screen.getByTestId("speed-heat-legend");
+    expect(legend).toHaveTextContent(/px\/s/);
+
+    // Toggle Speed Heat off -> segmented trail and legend disappear
+    await user.click(speedHeatBtn);
+    expect(speedHeatBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByTestId("speed-heat-trail")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("speed-heat-legend")).not.toBeInTheDocument();
+
+    // Switch to single-model view and toggle back on
+    await user.click(
+      screen.getByRole("button", { name: "Sigma-Lognormal (Human v4)" })
+    );
+    await user.click(speedHeatBtn);
+    expect(speedHeatBtn).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByTestId("speed-heat-trail").querySelectorAll("line").length
+    ).toBeGreaterThan(15);
+  });
+
+  it("navigates to Tab 4 (Your Mouse vs. v4), loads Sample Human Hand, and displays 4-way side-by-side scores", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("tab", { name: "Your Mouse vs. v4" }));
+    expect(
+      screen.getByText("Your Mouse vs. Sigma-Lognormal v4")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Load Sample Human Hand" })
+    ).toBeInTheDocument();
+
+    // Load deterministic realistic human hand capture
+    await user.click(
+      screen.getByRole("button", { name: "Load Sample Human Hand" })
+    );
+
+    const scoreboard = screen.getByTestId("capture-scoreboard");
+    expect(within(scoreboard).getByText("Your Hand")).toBeInTheDocument();
+    expect(within(scoreboard).getByText("Sigma-Lognormal v4")).toBeInTheDocument();
+    expect(within(scoreboard).getByText("WindMouse")).toBeInTheDocument();
+    expect(within(scoreboard).getByText("Linear Robot")).toBeInTheDocument();
+
+    expect(
+      screen.getByTestId("capture-speed-heat-trail").querySelectorAll("line")
+        .length
+    ).toBeGreaterThan(15);
+    expect(screen.getByTestId("capture-speed-heat-legend")).toHaveTextContent(
+      /px\/s/
+    );
+    expect(
+      screen.getByText(
+        "Side-by-Side Biomechanical Verification (Same Start & Target Coordinates)"
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("navigates to Tab 5 (Build Your Engine), tests presets, live detector verdict flipping, and Python/TS code generation", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("tab", { name: "Build Your Engine" }));
+
+    expect(screen.getByText("Parametric Physics Controls")).toBeInTheDocument();
+    expect(screen.getByLabelText("Lognormal Skew (sigma)")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Peak Timing Bias (mu / asymmetry)")
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Lateral Bow (%)")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Curvature Braking (2/3 Power Law)")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Meyer Overshoot / Corrective Rate")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("8–12 Hz Tremor Amplitude (px)")
+    ).toBeInTheDocument();
+
+    // Default Balanced Human v4 preset passes 5/5 Human-Like
+    expect(screen.getByTestId("sandbox-verdict-badge")).toHaveTextContent(
+      "5/5"
+    );
+    expect(screen.getByTestId("sandbox-verdict-badge")).toHaveTextContent(
+      "Human-Like"
+    );
+
+    // Clicking Naive Linear flips verdict to Synthetic Flag
+    await user.click(screen.getByRole("button", { name: "Naive Linear" }));
+    expect(screen.getByTestId("sandbox-verdict-badge")).toHaveTextContent(
+      "Synthetic Flag"
+    );
+    expect(screen.getByTestId("sandbox-generated-code")).toHaveTextContent(
+      "polling_rate_hz: int = 60"
+    );
+
+    // Switch back to High-Precision Artist and adjust slider -> code reflects change
+    await user.click(
+      screen.getByRole("button", { name: "High-Precision Artist" })
+    );
+    expect(screen.getByTestId("sandbox-verdict-badge")).toHaveTextContent(
+      "Human-Like"
+    );
+
+    const bowSlider = screen.getByLabelText("Lateral Bow (%)");
+    fireEvent.change(bowSlider, { target: { value: "9.6" } });
+    expect(screen.getByTestId("sandbox-generated-code")).toHaveTextContent(
+      "lateral_bow_pct: float = 9.6"
+    );
+
+    // Switch generated code language to TypeScript
+    await user.click(screen.getByRole("button", { name: "TypeScript" }));
+    expect(screen.getByTestId("sandbox-generated-code")).toHaveTextContent(
+      "export function generateCustomReach"
+    );
+    expect(screen.getByTestId("sandbox-generated-code")).toHaveTextContent(
+      "lateralBowPct: 9.6"
+    );
+  });
+
+  it("supports ?embed=1 query param by hiding footer and docs chrome while keeping all 5 tabs interactive", () => {
+    window.history.replaceState({}, "", "/?embed=1");
+    render(<App />);
+
+    expect(
+      screen.queryByText("PolyForm Noncommercial 1.0.0")
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Docs")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("tab")).toHaveLength(5);
+  });
+
+  it("enforces strict zero-emoji DOM output across all 5 tabs", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+
+    const tabNames = [
+      "Pointer Kinematics",
+      "Keystroke Dynamics",
+      "Adversarial Benchmark",
+      "Your Mouse vs. v4",
+      "Build Your Engine",
+    ];
+
+    for (const tabName of tabNames) {
+      await user.click(screen.getByRole("tab", { name: tabName }));
+      if (tabName === "Your Mouse vs. v4") {
+        await user.click(
+          screen.getByRole("button", { name: "Load Sample Human Hand" })
+        );
+      }
+      expect(
+        EMOJI_REGEX.test(container.textContent ?? ""),
+        `Unexpected emoji found in tab: ${tabName}`
+      ).toBe(false);
+    }
   });
 });
