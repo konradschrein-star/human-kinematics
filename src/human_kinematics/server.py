@@ -18,7 +18,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from .benchmark import MODELS, benchmark_models, simulate_single_reach, simulate_typing
 
@@ -256,9 +256,12 @@ def _make_handler(static_dir: Path | None) -> type[BaseHTTPRequestHandler]:
                 )
                 return
 
-            rel = url_path.lstrip("/") or "index.html"
+            rel = unquote(url_path).lstrip("/\\") or "index.html"
+            if "\x00" in rel:
+                self._send_json({"ok": False, "error": "forbidden"}, HTTPStatus.FORBIDDEN)
+                return
             candidate = (resolved_static / rel).resolve()
-            if not str(candidate).startswith(str(resolved_static)):
+            if not candidate.is_relative_to(resolved_static):
                 self._send_json({"ok": False, "error": "forbidden"}, HTTPStatus.FORBIDDEN)
                 return
             if not candidate.is_file():

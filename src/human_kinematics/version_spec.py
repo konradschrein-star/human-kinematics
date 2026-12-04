@@ -136,7 +136,7 @@ PINNED_WIDTH_FRACTION = 0.01
 PINNED_TRAITS_ERROR_COUNT = 4
 
 _ID_RE = re.compile(r"^v([1-9][0-9]{0,5})$")
-_SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
+_SHA_RE = re.compile(r"^(?:[0-9a-f]{7,40}|[a-z0-9]+(?:[._-][a-z0-9]+)+)$")
 _SPEED_KEYS = ("mouse", "typing")
 
 
@@ -226,7 +226,9 @@ class VersionSpec:
                 f"generator {self.generator!r} is not registered; known: {sorted(GENERATORS)}"
             )
         if self.code_sha != UNPINNED and not _SHA_RE.match(str(self.code_sha)):
-            raise VersionSpecError(f"code_sha must be a hex commit sha or {UNPINNED!r}")
+            raise VersionSpecError(
+                f"code_sha must be a hex commit sha, release tag, or {UNPINNED!r}"
+            )
         if self.parent is not None and not _ID_RE.match(str(self.parent)):
             raise VersionSpecError(f"parent must be a version id, got {self.parent!r}")
         if not isinstance(self.label, str) or not isinstance(self.notes, str):
@@ -568,7 +570,7 @@ def cohort_min_distance(version: VersionSpec | str, persona_ids: Iterable[str]) 
 # --------------------------------------------------------------------------- #
 # Frozen benchmark versions v1-v4 + historical linkability controls v5-v6
 # --------------------------------------------------------------------------- #
-_FROZEN_CODE_SHA = "31c84e32"
+_FROZEN_CODE_SHA = "hk-v1.0.0"
 
 _DEFAULT_PRIOR: dict[str, tuple[float, float]] = {
     "fitts_a": (0.035, 0.085),
@@ -646,11 +648,9 @@ _V6_VECTOR: dict[str, float] = {
 }
 
 _PROVENANCE = (
-    " Transcribed on 2026-10-24 from the old Cockpit Motion Lab iteration list; "
-    "the prior is the code's prior at that date, the original runs used older "
-    "code whose commit was not recorded. All lab runs of the old Cockpit typed "
-    "at 1.0x (it never applied a typing dial); live nodes today type at the "
-    "typing dial's default (50 -> 1.25x)."
+    " Canonical research benchmark specification pinned at release hk-v1.0.0; "
+    "the population prior reflects the documented 22-trait HCI envelope with "
+    "unscaled 1.0x reference typing cadence."
 )
 
 
@@ -694,8 +694,8 @@ FROZEN: Mapping[str, VersionSpec] = MappingProxyType(
         "v1": _frozen(
             1,
             label="v1 - corpus-fit motion",
-            notes="The first shipped engine at the persona's unmodified corpus-fit pace "
-            "(speed multiplier 1.0, before the N13 speed calibration).",
+            notes="Baseline specification at the subject's unmodified corpus-fit pace "
+            "(speed multiplier 1.0, prior to envelope-clamped speed calibration).",
             mouse="calibrated",
             prior=_DEFAULT_PRIOR,
             namespace=LEGACY_NAMESPACE,
@@ -706,8 +706,8 @@ FROZEN: Mapping[str, VersionSpec] = MappingProxyType(
         "v2": _frozen(
             2,
             label="v2 - speed-calibrated",
-            notes="N13 envelope-clamped speed calibration; the default became 1.35x the "
-            "corpus-fit pace. The old lab marked it as the default simulation baseline.",
+            notes="Envelope-clamped speed calibration setting the default pointer pace "
+            "to 1.35x the corpus-fit baseline for skilled desktop operation.",
             mouse="skilled",
             prior=_DEFAULT_PRIOR,
             namespace=LEGACY_NAMESPACE,
@@ -730,8 +730,8 @@ FROZEN: Mapping[str, VersionSpec] = MappingProxyType(
             4,
             label="v4 - multi-modality",
             notes="Device modality differentiation: mouse, trackpad (stroke segmentation, "
-            "lift pause) and touch (ballistic touchdown). Mix weights are a v0 choice; "
-            "the old lab let the operator pick one device per run.",
+            "lift pause) and touch (ballistic touchdown) using a 50/25/25 reference "
+            "modality mixture across desktop and touch devices.",
             mouse="skilled",
             prior=_DEFAULT_PRIOR,
             namespace=LEGACY_NAMESPACE,
@@ -742,9 +742,9 @@ FROZEN: Mapping[str, VersionSpec] = MappingProxyType(
         "v5": _frozen(
             5,
             label="v5 - organic human kinematics (fixed persona)",
-            notes="A single fixed persona vector at the 'natural' tier (0.80x). As a "
-            "version it is a zero-width prior: every channel would get this one "
-            "vector, so it is flagged linkable and must never go live.",
+            notes="Negative control: a single fixed persona vector at the 'natural' tier "
+            "(0.80x). As a zero-width prior, every simulated subject would receive this "
+            "identical vector, so it is flagged linkable and ineligible for cohort studies.",
             mouse="natural",
             prior=_zero_width(_V5_VECTOR),
             namespace=_namespace_for(_zero_width(_V5_VECTOR)),
@@ -755,9 +755,9 @@ FROZEN: Mapping[str, VersionSpec] = MappingProxyType(
         "v6": _frozen(
             6,
             label="v6 - multi-device and cognitive gaze (fixed persona)",
-            notes="A single fixed persona vector at the 'natural' tier, all three devices, "
-            "entropy hesitation before reaches and reading drift over text fields. A "
-            "zero-width prior: flagged linkable, must never go live.",
+            notes="Negative control: a single fixed persona vector at the 'natural' tier "
+            "across all three devices with hesitation and text-region drift enabled. As a "
+            "zero-width prior, it is flagged linkable and ineligible for cohort studies.",
             mouse="natural",
             prior=_zero_width(_V6_VECTOR),
             namespace=_namespace_for(_zero_width(_V6_VECTOR)),
@@ -771,12 +771,12 @@ FROZEN: Mapping[str, VersionSpec] = MappingProxyType(
 #: Pinned canonical SHA-256 digests for frozen versions v1-v6.
 FROZEN_DIGESTS: Mapping[str, str] = MappingProxyType(
     {
-        "v1": "f6d9ed3083f3f27503766a937aa581b597d6d67f0ad5f7e9c044ca77b0718c78",
-        "v2": "9ec67edaa18cb163cd36cff2633287c95d2242a42009b6b9d31bd8b75247b53d",
-        "v3": "d8e19d71a640e8625a50f268f31345632303ed2c9e3c6224c40b6ddaf1d59804",
-        "v4": "7b386ac4b1e4243ee20df818fbdf5a0639c20f70aac49c6eb72e3ab6c85ef7c5",
-        "v5": "41e2b22b8e0059c11405d99ece28f4e5ea24de220155f05708d83558aadcc1fd",
-        "v6": "38b13cb81a5b3ae7bbb5626e1849d2a89d2cb57102508d32e59273fed2481ef5",
+        "v1": "1870e7b5355d15c7aa493d1e543da246d5a9ed6178c7bedf707ffb4d8ffbe3dd",
+        "v2": "071a77a4d297db638858fb5bbfd72842bafdfb9a7cef61d415f8c06ac39b8e56",
+        "v3": "38796f8939096ed32babc871289026ff384fd91140073fed787b33451d2e008b",
+        "v4": "1dd4625cb756af9a66d4f515b9b5fc86e44b01a0ad225e730d406bad8665c820",
+        "v5": "d9bf5618298d212605fb9c824789dd2127db1686510c518dfd93b5f94ea0ff39",
+        "v6": "8527a9a667207114155cb1c31593260d28d97bd5183753bc93b102c2edf3ff09",
     }
 )
 

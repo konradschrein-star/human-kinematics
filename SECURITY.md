@@ -7,7 +7,7 @@
 By design, this repository:
 - Produces **pure mathematical coordinate trajectories and timing vectors** (`x, y, t` and keystroke hold/flight durations).
 - Contains **zero operating-system input injection**, **zero pointer or keyboard actuation**, **zero screen capture**, and **zero third-party application or platform integrations**.
-- Makes **zero outbound network requests** during library execution, CLI benchmarking, or local server runs (the optional FastAPI demo server binds exclusively to `127.0.0.1` unless explicitly overridden by the operator).
+- Makes **zero outbound network requests** during library execution, CLI benchmarking, or local server runs (the optional Python stdlib HTTP demo server binds exclusively to `127.0.0.1` unless explicitly overridden by the operator).
 
 ## Reporting a Vulnerability
 
@@ -23,7 +23,7 @@ We aim to acknowledge reports within 72 hours and publish a coordinated fix once
 
 | Version | Supported |
 | ------- | --------- |
-| `0.1.x` | Yes       |
+| `1.0.x` | Yes       |
 
 ## Responsible Use
 

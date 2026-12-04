@@ -34,6 +34,29 @@ const TABS: Array<{
   { id: "sandbox", label: "Build Your Engine", icon: SlidersHorizontal },
 ];
 
+const DEFAULT_DOCS_URL =
+  "https://github.com/human-kinematics/human-kinematics/blob/main/METHODOLOGY.md";
+
+function resolveDocsUrl(): string {
+  const configured = import.meta.env.VITE_DOCS_URL as string | undefined;
+  if (configured && configured.trim().length > 0) {
+    return configured.trim();
+  }
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname.endsWith(".github.io")
+  ) {
+    const owner = window.location.hostname.replace(/\.github\.io$/, "");
+    const repo =
+      window.location.pathname.split("/").filter(Boolean)[0] ??
+      "human-kinematics";
+    if (owner) {
+      return `https://github.com/${owner}/${repo}/blob/main/METHODOLOGY.md`;
+    }
+  }
+  return DEFAULT_DOCS_URL;
+}
+
 export function HeaderBar({
   activeTab,
   onTabChange,
@@ -42,6 +65,7 @@ export function HeaderBar({
   isProbing,
   embed = false,
 }: HeaderBarProps) {
+  const docsUrl = resolveDocsUrl();
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-sm">
       <div className="mx-auto flex min-h-14 max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-1.5 xl:h-14 xl:flex-nowrap xl:py-0">
@@ -142,9 +166,11 @@ export function HeaderBar({
               </span>
 
               <a
-                href="#commercial-footer"
+                href={docsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-medium whitespace-nowrap text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100"
-                title="Documentation & Licensing"
+                title="Scientific Methodology & Documentation"
               >
                 <BookOpen className="size-3.5" strokeWidth={1.75} />
                 <span className="hidden sm:inline">Docs</span>

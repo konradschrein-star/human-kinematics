@@ -19,6 +19,11 @@ describe("Interactive Motion Lab Web App", () => {
     expect(screen.getByText("Browser Simulation")).toBeInTheDocument();
     expect(screen.getByText("v1.0.0 · v1–v4 Core")).toBeInTheDocument();
 
+    // Docs link points cleanly to Methodology documentation (not commercial footer)
+    const docsLink = screen.getByRole("link", { name: /Docs/i });
+    expect(docsLink.getAttribute("href")).toContain("METHODOLOGY.md");
+    expect(docsLink.getAttribute("href")).not.toBe("#commercial-footer");
+
     // Telemetry & velocity profile
     expect(screen.getByText("Velocity Profile v(t)")).toBeInTheDocument();
     expect(screen.getByText("Path Ratio")).toBeInTheDocument();

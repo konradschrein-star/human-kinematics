@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import threading
 import urllib.error
@@ -130,6 +131,49 @@ def test_motion_lab_http_server_loopback() -> None:
         with pytest.raises(urllib.error.HTTPError) as exc_info:
             urllib.request.urlopen(f"{base}/api/does-not-exist", timeout=5)
         assert exc_info.value.code == 404
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
+
+
+def test_motion_lab_static_server_blocks_sibling_path_traversal(tmp_path: Path) -> None:
+    static_dir = tmp_path / "dist"
+    sibling_dir = tmp_path / "dist_secret"
+    static_dir.mkdir()
+    sibling_dir.mkdir()
+    (static_dir / "index.html").write_text("<html><body>ok</body></html>", encoding="utf-8")
+    (sibling_dir / "secret.txt").write_text("TOP_SECRET_MARKER", encoding="utf-8")
+    (tmp_path / "parent_secret.txt").write_text("PARENT_SECRET_MARKER", encoding="utf-8")
+
+    server = create_server(host="127.0.0.1", port=0, static_dir=static_dir)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            # Valid root request serves static index.html
+            conn.request("GET", "/")
+            resp_ok = conn.getresponse()
+            body_ok = resp_ok.read().decode("utf-8")
+            assert resp_ok.status == 200
+            assert "ok" in body_ok
+
+            # Sibling prefix traversal (raw and percent-encoded) and parent traversal must be 403
+            for attack_path in (
+                "/../dist_secret/secret.txt",
+                "/%2e%2e/dist_secret/secret.txt",
+                "/../parent_secret.txt",
+            ):
+                conn.request("GET", attack_path)
+                resp = conn.getresponse()
+                body = resp.read().decode("utf-8")
+                assert resp.status == 403, f"expected 403 for {attack_path}, got {resp.status}"
+                assert "SECRET_MARKER" not in body
+        finally:
+            conn.close()
     finally:
         server.shutdown()
         server.server_close()
